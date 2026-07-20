@@ -1,0 +1,36 @@
+[project]
+name = "dj-assistant"
+version = "0.1.0"
+description = "Command line DJ set planning tool for vinyl DJing"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = []
+
+[project.scripts]
+dj-assistant = "dj_assistant:main"
+
+[build-system]
+requires = ["uv_build>=0.11.0,<0.12"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "poethepoet>=0.48.0",
+    "pyrefly>=1.1.1",
+    "pytest>=9.1.1",
+    "pytest-cov>=7.1.0",
+    "ruff>=0.15.22",
+]
+
+[tool.poe.tasks]
+test = "uv run pytest --cov=src/"
+format = "uv run ruff format"
+type = "uv run pyrefly check"
+
+[tool.pyrefly]
+check-unannotated-defs = true
+infer-return-types = "never"
+project-includes = [
+    "**/*.py*",
+    "**/*.ipynb",
+]
