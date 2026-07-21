@@ -23,7 +23,7 @@ dev = [
 ]
 
 [tool.poe.tasks]
-test = "uv run pytest --cov=src/"
+test = "uv run pytest --cov=src/ --cov-report=html"
 format = "uv run ruff format"
 type = "uv run pyrefly check"
 
