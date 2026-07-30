@@ -1,18 +1,23 @@
-from dj_assistant.constants import (
-    SHARP_SYMBOLS,
-    FLAT_SYMBOLS,
-    PITCH_LETTERS,
-    PITCH_NUMBERS,
-)
 import math
 
 import re
 
 from typing import Self
 
+PITCH_LETTERS = ["C", "Db", "D", "Eb", "E", "F", "Gb", "G", "Ab", "A", "Bb", "B"]
+ACCIDENTALS = set([idx for idx, letter in enumerate(PITCH_LETTERS) if len(letter) > 1])
+SHARP_SYMBOLS = ["#", "\u266f", "sharp"]
+FLAT_SYMBOLS = [
+    "b",
+    "\u266d",
+    "flat",
+]
+
 
 class Pitch:
     hz: float = 0
+    tuning: int = 440
+    prefer_sharps: bool = False
 
     def __init__(
         self,
@@ -20,7 +25,9 @@ class Pitch:
         key: str | None = None,
         midi: int | None = None,
         cents: int = 0,
-        octave: int = 5,
+        octave: int = 4,
+        prefer_sharps: bool = False,
+        tuning: int = 440,
     ):
         if hz is not None:
             self.hz = hz
@@ -28,17 +35,17 @@ class Pitch:
             self.hz = self._midi_to_hz(midi, cents)
         elif key is not None:
             self.hz = self._midi_to_hz(self._key_to_midi(key, octave))
+        else:
+            self.hz = self._midi_to_hz(60)
+        self.prefer_sharps = prefer_sharps
+        self.tuning = tuning
 
     @property
     def key(self) -> str:
-        root = self.midi % 12 - 9
-        print(root)
-        if root in PITCH_NUMBERS:
-            return PITCH_LETTERS[PITCH_NUMBERS.index(root)]
-        for idx, pitch in enumerate(PITCH_NUMBERS):
-            if pitch - root == 1:
-                return PITCH_LETTERS[idx] + 'b'
-        return ''
+        root = self.midi % 12
+        if self.prefer_sharps and root in ACCIDENTALS:
+            return PITCH_LETTERS[root - 1] + "#"
+        return PITCH_LETTERS[root]
 
     @property
     def midi(self) -> int:
@@ -58,7 +65,7 @@ class Pitch:
 
     @property
     def octave(self) -> int:
-        return self._raw_midi[0] // 12
+        return (self._raw_midi[0] // 12) - 1
 
     @octave.setter
     def octave(self, octave) -> None:
@@ -66,7 +73,7 @@ class Pitch:
         new_octave = octave
         self.hz = self._midi_to_hz(self.midi - 12 * (current_octave - new_octave))
 
-    def transpose(self, semitones, cents = 0) -> Self:
+    def transpose(self, semitones, cents=0) -> Self:
         self.hz = self._midi_to_hz(self.midi + semitones, cents)
         return self
 
@@ -76,27 +83,23 @@ class Pitch:
 
     @property
     def _raw_midi(self) -> tuple[int, float]:
-        raw_note = 69 + (12 * math.log2(self.hz / 440))
+        raw_note = 69 + (12 * math.log2(self.hz / self.tuning))
         cents, note = math.modf(raw_note)
         return int(note), cents * 100
 
-    @staticmethod
-    def _midi_to_hz(midi: int, cents: float = 0) -> float:
-        return 440 * 2 ** (((midi + (cents / 100)) - 69) / 12)
+    def _midi_to_hz(self, midi: int, cents: float = 0) -> float:
+        return self.tuning * 2 ** (((midi + (cents / 100)) - 69) / 12)
 
     @staticmethod
     def _key_to_midi(key: str, octave: int) -> int:
-        return Pitch._index(key) + Pitch._count_accidentals(key[1:]) + 12 * octave
-
-    @staticmethod
-    def _index(key: str) -> int:
         if len(key) < 1:
             raise ValueError("Key cannot be an empty string")
+        root_pitch = 0
         try:
-            return PITCH_NUMBERS[PITCH_LETTERS.index(key[:1].upper())] + 9
+            root_pitch = PITCH_LETTERS.index(key[:1].upper())
         except Exception:
             raise ValueError(f"{key[:1]} not a recognized note name.")
-
+        return root_pitch + Pitch._count_accidentals(key[1:]) + 12 * (octave + 1)
 
     @staticmethod
     def _count_accidentals(accidentals: str):
@@ -110,7 +113,6 @@ class Pitch:
 
     @staticmethod
     def _count_flats(accidentals: str):
-        print(accidentals)
         return -1 * Pitch._count_symbols(FLAT_SYMBOLS, accidentals)
 
     @staticmethod
